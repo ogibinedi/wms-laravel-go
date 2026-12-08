@@ -1,0 +1,108 @@
+services:
+  app:
+    build:
+      context: .
+      args:
+        APP_VERSION: ${APP_VERSION:-dev}
+        GIT_COMMIT: ${GIT_COMMIT:-none}
+        BUILD_TIME: ${BUILD_TIME:-unknown}
+    restart: unless-stopped
+    command: sh -c "./app migrate --force && exec ./app serve --host 0.0.0.0 --port 8000"
+    env_file:
+      - .env
+    environment:
+      APP_ENV: ${APP_ENV:-production}
+      APP_DEBUG: ${APP_DEBUG:-false}
+      SERVER_HOST: 0.0.0.0
+      SERVER_PORT: 8000
+      DATABASE_URL: mariadb://${DB_USER:-wms}:${DB_PASSWORD:-secret}@db:3306/${DB_NAME:-wms_laravel_go}?parseTime=true
+      REDIS_URL: redis://redis:6379
+      CACHE_STORE: ${CACHE_STORE:-redis}
+      SESSION_DRIVER: ${SESSION_DRIVER:-redis}
+      LOG_CHANNEL: ${LOG_CHANNEL:-stderr,daily}
+      LOG_DAILY_DAYS: ${LOG_DAILY_DAYS:-14}
+    volumes:
+      - wms_storage_app:/srv/app/storage/app
+      - wms_backups:/srv/app/storage/backups
+      - wms_logs:/srv/app/storage/logs
+    depends_on:
+      db:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+
+  scheduler:
+    build:
+      context: .
+    restart: unless-stopped
+    command: ["./app", "schedule:work"]
+    env_file:
+      - .env
+    environment:
+      APP_ENV: ${APP_ENV:-production}
+      APP_DEBUG: ${APP_DEBUG:-false}
+      DATABASE_URL: mariadb://${DB_USER:-wms}:${DB_PASSWORD:-secret}@db:3306/${DB_NAME:-wms_laravel_go}?parseTime=true
+      REDIS_URL: redis://redis:6379
+      CACHE_STORE: ${CACHE_STORE:-redis}
+      LOG_CHANNEL: ${LOG_CHANNEL:-stderr,daily}
+      LOG_DAILY_DAYS: ${LOG_DAILY_DAYS:-14}
+    volumes:
+      - wms_backups:/srv/app/storage/backups
+      - wms_logs:/srv/app/storage/logs
+    depends_on:
+      db:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+
+  db:
+    image: mariadb:11
+    restart: unless-stopped
+    environment:
+      MARIADB_DATABASE: ${DB_NAME:-wms_laravel_go}
+      MARIADB_USER: ${DB_USER:-wms}
+      MARIADB_PASSWORD: ${DB_PASSWORD:-secret}
+      MARIADB_ROOT_PASSWORD: ${DB_ROOT_PASSWORD:-rootsecret}
+    volumes:
+      - wms_mariadb:/var/lib/mysql
+    healthcheck:
+      test: ["CMD", "healthcheck.sh", "--connect", "--innodb_initialized"]
+      interval: 10s
+      timeout: 5s
+      retries: 6
+
+  redis:
+    image: redis:7-alpine
+    restart: unless-stopped
+    command: ["redis-server", "--appendonly", "yes"]
+    volumes:
+      - wms_redis:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  caddy:
+    image: caddy:2-alpine
+    restart: unless-stopped
+    ports:
+      - "80:80"
+      - "443:443"
+    environment:
+      APP_DOMAIN: ${APP_DOMAIN:-:80}
+    volumes:
+      - ./deploy/Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+      - caddy_config:/config
+    depends_on:
+      - app
+
+volumes:
+  wms_mariadb:
+  wms_redis:
+  wms_storage_app:
+  wms_backups:
+  wms_logs:
+  caddy_data:
+  caddy_config:

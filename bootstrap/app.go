@@ -38,7 +38,7 @@ func Options() laravel.Options {
 					return services.From(ctx).Security
 				},
 			}
-			m.Global.Append(security.HardenedHeaders{}, security.BodyLimit{MaxBytes: 1 << 20})
+			m.Global.Append(security.HardenedHeaders{}, security.BodyLimit{MaxBytes: 1 << 20, UploadMaxBytes: 5 << 20})
 			m.Web.Prepend(waf)
 			m.API.Prepend(waf)
 

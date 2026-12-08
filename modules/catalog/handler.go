@@ -9,6 +9,7 @@ import (
 
 	"go.laravel.com/db"
 	"go.laravel.com/inertia"
+	"go.laravel.com/storage"
 	"go.laravel.com/web"
 )
 
@@ -146,10 +147,74 @@ func (h *Handler) ForceDestroy(r *web.Request) *web.Response {
 	if err != nil {
 		return failCatalog(err)
 	}
+	if p.ImagePath != nil && *p.ImagePath != "" {
+		_ = storage.Delete(r, *p.ImagePath)
+	}
 
 	inertia.Flash(r, "success", "Produk \""+p.Name+"\" dihapus permanen.")
 
 	return web.Redirect("/products?trashed=1").WithStatus(http.StatusSeeOther)
+}
+
+func (h *Handler) ShowImage(r *web.Request) *web.Response {
+	p, res := h.findProduct(r)
+	if res != nil {
+		return res
+	}
+	if p.ImagePath == nil || *p.ImagePath == "" {
+		return web.Abort(http.StatusNotFound)
+	}
+
+	return web.DiskFile(storage.From(r), *p.ImagePath)
+}
+
+func (h *Handler) StoreImage(r *web.Request) *web.Response {
+	p, res := h.findProduct(r)
+	if res != nil {
+		return res
+	}
+
+	var form ProductImageForm
+	if err := r.ValidateInto(&form); err != nil {
+		return web.Fail(err)
+	}
+
+	storedPath, err := form.Image.Store(r, storage.From(r), "products")
+	if err != nil {
+		return web.Fail(err)
+	}
+
+	oldPath, err := h.service(r).SetImage(r, &p, &storedPath)
+	if err != nil {
+		_ = storage.Delete(r, storedPath)
+		return web.Fail(err)
+	}
+	if oldPath != "" {
+		_ = storage.Delete(r, oldPath)
+	}
+
+	inertia.Flash(r, "success", "Foto produk \""+p.Name+"\" berhasil disimpan.")
+
+	return web.RedirectRoute("products.show", "product", p.ID)
+}
+
+func (h *Handler) DestroyImage(r *web.Request) *web.Response {
+	p, res := h.findProduct(r)
+	if res != nil {
+		return res
+	}
+
+	oldPath, err := h.service(r).SetImage(r, &p, nil)
+	if err != nil {
+		return web.Fail(err)
+	}
+	if oldPath != "" {
+		_ = storage.Delete(r, oldPath)
+	}
+
+	inertia.Flash(r, "success", "Foto produk \""+p.Name+"\" berhasil dihapus.")
+
+	return web.RedirectRoute("products.show", "product", p.ID).WithStatus(http.StatusSeeOther)
 }
 
 func (h *Handler) StoreBarcode(r *web.Request) *web.Response {

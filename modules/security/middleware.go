@@ -66,13 +66,17 @@ func isLocalEnvironment(ctx context.Context) (local bool) {
 
 // BodyLimit protects the server against oversized payload DoS requests.
 type BodyLimit struct {
-	MaxBytes int64
+	MaxBytes       int64
+	UploadMaxBytes int64
 }
 
 func (m BodyLimit) Handle(r *web.Request, next web.Next) *web.Response {
 	limit := m.MaxBytes
 	if limit <= 0 {
 		limit = 1 << 20 // 1 MB default
+	}
+	if m.UploadMaxBytes > 0 && strings.HasPrefix(strings.ToLower(r.Header.Get("Content-Type")), "multipart/form-data") {
+		limit = m.UploadMaxBytes
 	}
 
 	if r.ContentLength > limit {

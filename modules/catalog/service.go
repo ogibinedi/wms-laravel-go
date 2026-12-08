@@ -183,6 +183,28 @@ func (s *Service) ForceDelete(ctx context.Context, id int64) (Product, error) {
 	return p, nil
 }
 
+func (s *Service) SetImage(ctx context.Context, p *Product, imagePath *string) (string, error) {
+	var oldPath string
+	if p.ImagePath != nil {
+		oldPath = *p.ImagePath
+	}
+
+	if err := s.products.Update(ctx, p, db.Values{
+		"image_path": imagePath,
+	}); err != nil {
+		return "", err
+	}
+	p.ImagePath = imagePath
+
+	s.invalidateDashboard(ctx)
+	s.invalidateProductBarcodes(ctx, p.ID)
+
+	if oldPath != "" && (imagePath == nil || *imagePath != oldPath) {
+		return oldPath, nil
+	}
+	return "", nil
+}
+
 func (s *Service) AddBarcode(ctx context.Context, productID int64, in BarcodeInput) (Barcode, error) {
 	in = in.normalized()
 	var created Barcode

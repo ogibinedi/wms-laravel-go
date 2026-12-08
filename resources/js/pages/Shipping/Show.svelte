@@ -21,6 +21,32 @@
     let cancelOpen = $state(false);
     let cancelling = $state(false);
     let delivering = $state(false);
+    let deletingPod = $state(false);
+    let podInput = $state(null);
+
+    const podForm = useForm(() => ({
+        photo: null,
+    }));
+
+    function submitPod(event) {
+        event.preventDefault();
+        podForm.post(`/shipping/${shipment.id}/pod`, {
+            forceFormData: true,
+            preserveScroll: true,
+            onSuccess: () => {
+                podForm.reset();
+                if (podInput) podInput.value = '';
+            },
+        });
+    }
+
+    function removePod() {
+        deletingPod = true;
+        router.delete(`/shipping/${shipment.id}/pod`, {
+            preserveScroll: true,
+            onFinish: () => (deletingPod = false),
+        });
+    }
 
     const statusMeta = {
         PENDING: { cls: 'v-pill-warning', label: 'Siap Serah-Terima' },
@@ -346,6 +372,66 @@
                         </div>
                     {/if}
                 </div>
+            </div>
+
+            <!-- Proof of Delivery (POD) Photo Card -->
+            <div class="v-card p-3 mt-3">
+                <div class="d-flex justify-content-between align-items-center mb-2">
+                    <h2 class="h6 fw-bold mb-0">Bukti Pengiriman (POD)</h2>
+                    {#if shipment.pod_image_path}
+                        <span class="v-pill v-pill-success">Terlampir</span>
+                    {:else}
+                        <span class="v-pill v-pill-neutral">Kosong</span>
+                    {/if}
+                </div>
+
+                {#if shipment.pod_image_path}
+                    <a href={`/shipping/${shipment.id}/pod?v=${encodeURIComponent(shipment.updated_at || '')}`} target="_blank" rel="noopener" class="d-block mb-2">
+                        <img
+                            src={`/shipping/${shipment.id}/pod?v=${encodeURIComponent(shipment.updated_at || '')}`}
+                            alt={`Bukti pengiriman ${shipment.shipment_number}`}
+                            class="img-fluid rounded-2 w-100 border"
+                            style="max-height: 220px; object-fit: cover;"
+                        />
+                    </a>
+                {:else}
+                    <div class="v-card-muted p-4 text-center text-secondary small mb-2">
+                        <i class="fa-solid fa-camera fa-lg mb-1" aria-hidden="true"></i>
+                        <div>Belum ada foto bukti serah-terima / POD.</div>
+                    </div>
+                {/if}
+
+                {#if !isCancelled}
+                    <form onsubmit={submitPod} class="d-flex flex-column gap-2 mt-2">
+                        <input
+                            bind:this={podInput}
+                            type="file"
+                            accept="image/png,image/jpeg,image/webp,image/gif"
+                            class="form-control form-control-sm"
+                            class:is-invalid={podForm.errors.photo}
+                            onchange={(e) => {
+                                podForm.photo = e.currentTarget.files?.[0] ?? null;
+                                podForm.clearErrors('photo');
+                            }}
+                            aria-label="Pilih foto bukti pengiriman"
+                        />
+                        {#if podForm.errors.photo}
+                            <div class="invalid-feedback d-block">{podForm.errors.photo}</div>
+                        {/if}
+                        <div class="d-flex gap-2">
+                            <button type="submit" class="btn btn-obsidian btn-sm flex-grow-1" disabled={podForm.processing || !podForm.photo}>
+                                <i class="fa-solid fa-upload me-1" aria-hidden="true"></i>
+                                {podForm.processing ? 'Mengunggah...' : shipment.pod_image_path ? 'Ganti Foto POD' : 'Unggah Foto POD'}
+                            </button>
+                            {#if shipment.pod_image_path}
+                                <button type="button" class="btn btn-outline-danger btn-sm" disabled={deletingPod} onclick={removePod} title="Hapus Foto POD">
+                                    <i class="fa-solid fa-trash-can" aria-hidden="true"></i>
+                                </button>
+                            {/if}
+                        </div>
+                        <small class="text-secondary" style="font-size: 0.72rem;">JPG/PNG/WebP/GIF, maks 3 MB</small>
+                    </form>
+                {/if}
             </div>
         </div>
     </div>

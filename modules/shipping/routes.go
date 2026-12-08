@@ -32,5 +32,8 @@ func RegisterWeb(route *routing.Router, resolve func(context.Context) *Service) 
 		route.Post("/shipping/{shipment}/dispatch", h.Dispatch).Name("shipping.dispatch")
 		route.Post("/shipping/{shipment}/deliver", h.Deliver).Name("shipping.deliver")
 		route.Post("/shipping/{shipment}/cancel", h.Cancel).Name("shipping.cancel")
+		route.Get("/shipping/{shipment}/pod", h.ShowPod).Name("shipping.pod.show")
+		route.Post("/shipping/{shipment}/pod", h.StorePod).Name("shipping.pod.store")
+		route.Delete("/shipping/{shipment}/pod", h.DestroyPod).Name("shipping.pod.destroy")
 	})
 }

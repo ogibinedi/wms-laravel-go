@@ -8,6 +8,7 @@ import (
 
 	"go.laravel.com/db"
 	"go.laravel.com/inertia"
+	"go.laravel.com/storage"
 	"go.laravel.com/web"
 )
 
@@ -339,6 +340,80 @@ func (h *Handler) Cancel(r *web.Request) *web.Response {
 	}
 
 	inertia.Flash(r, "success", "Pengiriman "+sh.ShipmentNumber+" dibatalkan. Order tetap READY_TO_SHIP.")
+
+	return web.RedirectRoute("shipping.show", "shipment", id).WithStatus(http.StatusSeeOther)
+}
+
+func (h *Handler) ShowPod(r *web.Request) *web.Response {
+	id, res := parseID(r, "shipment")
+	if res != nil {
+		return res
+	}
+
+	sh, err := h.service(r).FindShipmentWithDetails(r, id)
+	if err != nil {
+		return failShipping(err)
+	}
+	if sh.PodImagePath == nil || *sh.PodImagePath == "" {
+		return web.Abort(http.StatusNotFound)
+	}
+
+	return web.DiskFile(storage.From(r), *sh.PodImagePath)
+}
+
+func (h *Handler) StorePod(r *web.Request) *web.Response {
+	id, res := parseID(r, "shipment")
+	if res != nil {
+		return res
+	}
+
+	var form PodImageForm
+	if err := r.ValidateInto(&form); err != nil {
+		return web.Fail(err)
+	}
+
+	storedPath, err := form.Photo.Store(r, storage.From(r), "pod")
+	if err != nil {
+		return web.Fail(err)
+	}
+
+	oldPath, sh, err := h.service(r).SetPodImage(r, id, &storedPath)
+	if err != nil {
+		_ = storage.Delete(r, storedPath)
+		if errors.Is(err, ErrShipmentCancelled) {
+			inertia.Flash(r, "error", "Pengiriman yang dibatalkan tidak bisa dilampiri bukti kirim.")
+			return web.RedirectRoute("shipping.show", "shipment", id).WithStatus(http.StatusSeeOther)
+		}
+		return failShipping(err)
+	}
+	if oldPath != "" {
+		_ = storage.Delete(r, oldPath)
+	}
+
+	inertia.Flash(r, "success", "Bukti pengiriman (POD) "+sh.ShipmentNumber+" berhasil disimpan.")
+
+	return web.RedirectRoute("shipping.show", "shipment", id).WithStatus(http.StatusSeeOther)
+}
+
+func (h *Handler) DestroyPod(r *web.Request) *web.Response {
+	id, res := parseID(r, "shipment")
+	if res != nil {
+		return res
+	}
+
+	oldPath, sh, err := h.service(r).SetPodImage(r, id, nil)
+	if err != nil {
+		if errors.Is(err, ErrShipmentCancelled) {
+			inertia.Flash(r, "error", "Pengiriman yang dibatalkan tidak dapat diubah.")
+			return web.RedirectRoute("shipping.show", "shipment", id).WithStatus(http.StatusSeeOther)
+		}
+		return failShipping(err)
+	}
+	if oldPath != "" {
+		_ = storage.Delete(r, oldPath)
+	}
+
+	inertia.Flash(r, "success", "Bukti pengiriman (POD) "+sh.ShipmentNumber+" berhasil dihapus.")
 
 	return web.RedirectRoute("shipping.show", "shipment", id).WithStatus(http.StatusSeeOther)
 }

@@ -1,0 +1,23 @@
+[Unit]
+Description=WMS Laravel Go Application Server
+After=network.target mariadb.service redis.service
+Wants=mariadb.service
+
+[Service]
+Type=simple
+User=wms
+Group=wms
+WorkingDirectory=/srv/wms
+EnvironmentFile=/srv/wms/.env
+ExecStart=/srv/wms/app serve --host 127.0.0.1 --port 8000
+Restart=on-failure
+RestartSec=3
+
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ProtectHome=true
+ReadWritePaths=/srv/wms/storage
+
+[Install]
+WantedBy=multi-user.target

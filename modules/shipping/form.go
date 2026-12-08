@@ -3,6 +3,7 @@ package shipping
 import (
 	"go.laravel.com/validation"
 	"go.laravel.com/validation/rule"
+	"go.laravel.com/web"
 )
 
 type CourierForm struct {
@@ -133,4 +134,14 @@ func (f *DispatchForm) input() DispatchInput {
 
 type VersionForm struct {
 	Version int64 `json:"version"`
+}
+
+type PodImageForm struct {
+	Photo *web.Upload `json:"photo"`
+}
+
+func (f *PodImageForm) Rules() validation.Rules {
+	return validation.For(f,
+		rule.Field(&f.Photo, rule.Required, rule.Image, rule.Max(3072)),
+	)
 }

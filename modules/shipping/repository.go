@@ -26,6 +26,7 @@ type ShipmentRepository interface {
 	HasActiveForOrder(ctx context.Context, orderID int64) (bool, error)
 	Create(ctx context.Context, s *Shipment) error
 	UpdatePending(ctx context.Context, id, expectedVersion int64, values db.Values) (bool, error)
+	UpdatePodImage(ctx context.Context, id int64, path *string) error
 	TransitionOptimistic(ctx context.Context, id int64, expectedStatus, nextStatus string, expectedVersion int64, extra db.Values) (bool, error)
 }
 
@@ -174,6 +175,16 @@ func (shipmentRepository) TransitionOptimistic(
 		WhereEq("version", expectedVersion).
 		Update(ctx, values)
 	return affected > 0, err
+}
+
+func (shipmentRepository) UpdatePodImage(ctx context.Context, id int64, path *string) error {
+	_, err := db.Table("shipments").
+		WhereEq("id", id).
+		Update(ctx, db.Values{
+			"pod_image_path": path,
+			"updated_at":     date.Now(ctx),
+		})
+	return err
 }
 
 type referenceRepository struct{}

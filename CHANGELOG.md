@@ -13,6 +13,8 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), versioning: [S
 - `commands/db_backup.go` & `commands/schedule.go`: perintah konsol `db:backup` (dump MariaDB terkompresi gzip dengan rotasi `--keep`), `db:backups`, dan `db:restore`, plus jadwal harian `02:00` di scheduler.
 - `modules/monitoring/` & `Monitoring/Errors.svelte`: pelacakan error server & panic (`error_logs` dengan deduplikasi fingerprint dan stack trace) via `web.Errors.Report`, panel admin `/monitoring/errors`, tail file log harian `storage/logs/laravel-*.log`, serta pengaktifan `LOG_CHANNEL=stderr,daily` (`LOG_DAILY_DAYS=14`).
 - `modules/shared/cache.go` & caching domain: integrasi `go.laravel.com/cache` (`RememberJSON`) untuk `dashboard.Service.Overview` (TTL 60 detik) dan `catalog.Service.LookupBarcode` (TTL 5 menit) dengan invalidasi otomatis pasca-mutasi di luar transaksi, tombol flush cache admin, dan auto-start Redis opsional di `start.sh`.
+- `go.laravel.com/storage` (Foto Produk & Bukti Kirim POD): migrasi kolom `products.image_path` & `shipments.pod_image_path`, `security.BodyLimit.UploadMaxBytes` (`5 MB` untuk multipart upload, tetap `1 MB` untuk payload biasa), endpoint upload/preview/hapus foto produk & POD dengan pembersihan file lama otomatis, UI di `Products/Show.svelte` & `Shipping/Show.svelte`, serta feature test di `tests/feature/storage_test.go`.
+- Hosting & Deployment VPS: multi-stage `Dockerfile`, `.dockerignore`, `docker-compose.yml` (App + Scheduler + MariaDB 11 + Redis 7 + Caddy 2), `deploy/Caddyfile` (HTTPS/TLS otomatis & cache header `/build/*`), dan `deploy/wms.service` (`systemd`).
 
 ## [1.0.0] - 2026-12-08 (Fase 6 Auth, RBAC & Defense-in-Depth Security Hardening)
 

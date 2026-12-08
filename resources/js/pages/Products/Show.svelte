@@ -1,5 +1,5 @@
 <script>
-    import { Link, router, useForm } from '@inertiajs/svelte';
+    import { Link, page, router, useForm } from '@inertiajs/svelte';
     import BarcodePrintModal from '../../components/BarcodePrintModal.svelte';
     import BarcodeSvg from '../../components/BarcodeSvg.svelte';
     import ConfirmModal from '../../components/ConfirmModal.svelte';
@@ -11,11 +11,38 @@
     let { product } = $props();
 
     const barcodes = $derived(product.barcodes ?? []);
+    const can = $derived(page.props.auth?.can ?? {});
 
     let printBarcode = $state(null);
     let deleteTarget = $state(null);
     let deletingBarcode = $state(false);
     let settingPrimaryId = $state(null);
+    let deletingImage = $state(false);
+    let imageInput = $state(null);
+
+    const imageForm = useForm(() => ({
+        image: null,
+    }));
+
+    function submitImage(event) {
+        event.preventDefault();
+        imageForm.post(`/products/${product.id}/image`, {
+            forceFormData: true,
+            preserveScroll: true,
+            onSuccess: () => {
+                imageForm.reset();
+                if (imageInput) imageInput.value = '';
+            },
+        });
+    }
+
+    function removeImage() {
+        deletingImage = true;
+        router.delete(`/products/${product.id}/image`, {
+            preserveScroll: true,
+            onFinish: () => (deletingImage = false),
+        });
+    }
 
     const barcodeForm = useForm(() => ({
         code: '',
@@ -93,22 +120,78 @@
                 </div>
             </div>
 
-            <dl class="row mb-0">
-                <dt class="col-sm-3">Harga</dt>
-                <dd class="col-sm-9">{rupiah(product.price)}</dd>
+            <div class="row g-4 align-items-start">
+                <div class="col-12 col-md-4 col-lg-3">
+                    <div class="border rounded-3 p-2 bg-light-subtle text-center">
+                        {#if product.image_path}
+                            <a href={`/products/${product.id}/image?v=${encodeURIComponent(product.updated_at || '')}`} target="_blank" rel="noopener">
+                                <img
+                                    src={`/products/${product.id}/image?v=${encodeURIComponent(product.updated_at || '')}`}
+                                    alt={product.name}
+                                    class="img-fluid rounded-2 w-100"
+                                    style="max-height: 220px; object-fit: cover;"
+                                />
+                            </a>
+                        {:else}
+                            <div class="py-5 text-body-secondary">
+                                <i class="fa-regular fa-image fa-2x mb-2" aria-hidden="true"></i>
+                                <div class="small">Belum ada foto</div>
+                            </div>
+                        {/if}
+                    </div>
 
-                <dt class="col-sm-3">Stok</dt>
-                <dd class="col-sm-9"><StockBadge stock={product.stock} /></dd>
+                    {#if can.manage_catalog}
+                        <form onsubmit={submitImage} class="mt-2 d-flex flex-column gap-2">
+                            <input
+                                bind:this={imageInput}
+                                type="file"
+                                accept="image/png,image/jpeg,image/webp,image/gif"
+                                class="form-control form-control-sm"
+                                class:is-invalid={imageForm.errors.image}
+                                onchange={(e) => {
+                                    imageForm.image = e.currentTarget.files?.[0] ?? null;
+                                    imageForm.clearErrors('image');
+                                }}
+                                aria-label="Pilih foto produk"
+                            />
+                            {#if imageForm.errors.image}
+                                <div class="invalid-feedback d-block">{imageForm.errors.image}</div>
+                            {/if}
+                            <div class="d-flex gap-2">
+                                <button type="submit" class="btn btn-sm btn-primary flex-grow-1" disabled={imageForm.processing || !imageForm.image}>
+                                    <i class="fa-solid fa-upload me-1" aria-hidden="true"></i>
+                                    {imageForm.processing ? 'Mengunggah...' : product.image_path ? 'Ganti Foto' : 'Unggah Foto'}
+                                </button>
+                                {#if product.image_path}
+                                    <button type="button" class="btn btn-sm btn-outline-danger" disabled={deletingImage} onclick={removeImage} title="Hapus Foto">
+                                        <i class="fa-solid fa-trash-can" aria-hidden="true"></i>
+                                    </button>
+                                {/if}
+                            </div>
+                            <small class="text-body-secondary" style="font-size: 0.72rem;">JPG/PNG/WebP/GIF, maks 3 MB</small>
+                        </form>
+                    {/if}
+                </div>
 
-                <dt class="col-sm-3">Deskripsi</dt>
-                <dd class="col-sm-9" style="white-space: pre-line">{product.description || '-'}</dd>
+                <div class="col-12 col-md-8 col-lg-9">
+                    <dl class="row mb-0">
+                        <dt class="col-sm-3">Harga</dt>
+                        <dd class="col-sm-9">{rupiah(product.price)}</dd>
 
-                <dt class="col-sm-3">Dibuat</dt>
-                <dd class="col-sm-9">{dateTime(product.created_at)}</dd>
+                        <dt class="col-sm-3">Stok</dt>
+                        <dd class="col-sm-9"><StockBadge stock={product.stock} /></dd>
 
-                <dt class="col-sm-3">Diperbarui</dt>
-                <dd class="col-sm-9 mb-0">{dateTime(product.updated_at)}</dd>
-            </dl>
+                        <dt class="col-sm-3">Deskripsi</dt>
+                        <dd class="col-sm-9" style="white-space: pre-line">{product.description || '-'}</dd>
+
+                        <dt class="col-sm-3">Dibuat</dt>
+                        <dd class="col-sm-9">{dateTime(product.created_at)}</dd>
+
+                        <dt class="col-sm-3">Diperbarui</dt>
+                        <dd class="col-sm-9 mb-0">{dateTime(product.updated_at)}</dd>
+                    </dl>
+                </div>
+            </div>
         </div>
     </div>
 

@@ -3,6 +3,7 @@ package catalog
 import (
 	"go.laravel.com/validation"
 	"go.laravel.com/validation/rule"
+	"go.laravel.com/web"
 )
 
 // ProductForm is shared by Store and Update; ignoreID is set on update so the
@@ -64,4 +65,14 @@ func (f *BarcodeForm) input() BarcodeInput {
 		PackQty:   f.PackQty,
 		IsPrimary: f.IsPrimary,
 	}
+}
+
+type ProductImageForm struct {
+	Image *web.Upload `json:"image"`
+}
+
+func (f *ProductImageForm) Rules() validation.Rules {
+	return validation.For(f,
+		rule.Field(&f.Image, rule.Required, rule.Image, rule.Max(3072)),
+	)
 }

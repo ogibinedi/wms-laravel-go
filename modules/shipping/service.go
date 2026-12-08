@@ -26,6 +26,7 @@ var (
 	ErrOrderAlreadyHasShipment = errors.New("outbound order already has an active shipment")
 	ErrShipmentNotPending      = errors.New("shipment is not in PENDING status")
 	ErrShipmentNotDispatched   = errors.New("shipment is not in DISPATCHED status")
+	ErrShipmentCancelled       = errors.New("cannot attach proof of delivery to a cancelled shipment")
 	ErrVersionConflict         = errors.New("shipment was modified concurrently")
 	ErrInvalidQty              = errors.New("weight or colli quantity is invalid")
 	ErrInsufficientStock       = errors.New("insufficient stock balance for fulfillment")
@@ -474,6 +475,31 @@ func (s *Service) CancelShipment(ctx context.Context, id, version int64) (Shipme
 	})
 
 	return cancelled, err
+}
+
+func (s *Service) SetPodImage(ctx context.Context, id int64, path *string) (string, Shipment, error) {
+	sh, err := s.shipments.FindWithDetails(ctx, id)
+	if err != nil {
+		return "", Shipment{}, err
+	}
+	if sh.Status == StatusCancelled {
+		return "", Shipment{}, ErrShipmentCancelled
+	}
+
+	var oldPath string
+	if sh.PodImagePath != nil {
+		oldPath = *sh.PodImagePath
+	}
+
+	if err := s.shipments.UpdatePodImage(ctx, id, path); err != nil {
+		return "", Shipment{}, err
+	}
+	sh.PodImagePath = path
+
+	if oldPath != "" && (path == nil || *path != oldPath) {
+		return oldPath, sh, nil
+	}
+	return "", sh, nil
 }
 
 func generatedNumber(prefix string) string {

@@ -168,6 +168,16 @@ func (f *fakeShipmentRepo) TransitionOptimistic(
 	return true, nil
 }
 
+func (f *fakeShipmentRepo) UpdatePodImage(_ context.Context, id int64, path *string) error {
+	sh, ok := f.shipments[id]
+	if !ok {
+		return shipping.ErrNotFound
+	}
+	sh.PodImagePath = path
+	f.shipments[id] = sh
+	return nil
+}
+
 type fakeShippingRefs struct {
 	orders map[int64]shipping.OrderRef
 }
@@ -307,5 +317,52 @@ func TestCreateDispatchSortedFulfillDeliverAndCancelGuards(t *testing.T) {
 	delivered, err := svc.MarkDelivered(ctx, dispatched.ID, dispatched.Version)
 	if err != nil || delivered.Status != shipping.StatusDelivered {
 		t.Fatalf("deliver failed: %+v err=%v", delivered, err)
+	}
+}
+
+func TestSetPodImageReplacesOldPathAndRejectsCancelledShipment(t *testing.T) {
+	ctx := context.Background()
+	couriers := newFakeCourierRepo(shipping.Courier{ID: 1, Code: "JNE", Name: "JNE", IsActive: true})
+	shipments := newFakeShipmentRepo()
+	refs := fakeShippingRefs{
+		orders: map[int64]shipping.OrderRef{
+			10: {ID: 10, OrderNumber: "OUT-10", Status: "READY_TO_SHIP"},
+			11: {ID: 11, OrderNumber: "OUT-11", Status: "READY_TO_SHIP"},
+		},
+	}
+	svc := shipping.NewService(couriers, shipments, refs, &fakeOrderPort{}, &fakeFulfiller{}, shared.NoopTransactor{})
+
+	sh, err := svc.CreateShipment(ctx, shipping.CreateShipmentInput{OutboundOrderID: 10, CourierID: 1})
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	first := "pod/first.png"
+	old, updated, err := svc.SetPodImage(ctx, sh.ID, &first)
+	if err != nil || old != "" || updated.PodImagePath == nil || *updated.PodImagePath != first {
+		t.Fatalf("unexpected first SetPodImage: old=%q sh=%+v err=%v", old, updated, err)
+	}
+
+	second := "pod/second.png"
+	old, updated, err = svc.SetPodImage(ctx, sh.ID, &second)
+	if err != nil || old != first || updated.PodImagePath == nil || *updated.PodImagePath != second {
+		t.Fatalf("expected old=%q replaced with %q: sh=%+v err=%v", first, second, updated, err)
+	}
+
+	old, updated, err = svc.SetPodImage(ctx, sh.ID, nil)
+	if err != nil || old != second || updated.PodImagePath != nil {
+		t.Fatalf("expected clear POD: old=%q sh=%+v err=%v", old, updated, err)
+	}
+
+	cancelled, err := svc.CreateShipment(ctx, shipping.CreateShipmentInput{OutboundOrderID: 11, CourierID: 1})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := svc.CancelShipment(ctx, cancelled.ID, cancelled.Version); err != nil {
+		t.Fatal(err)
+	}
+
+	if _, _, err := svc.SetPodImage(ctx, cancelled.ID, &first); !errors.Is(err, shipping.ErrShipmentCancelled) {
+		t.Fatalf("expected ErrShipmentCancelled, got %v", err)
 	}
 }

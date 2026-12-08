@@ -23,12 +23,15 @@ func RegisterWeb(route *routing.Router, resolve func(context.Context) *Service) 
 		route.Delete("/products/{product}", h.Destroy).Name("products.destroy")
 		route.Post("/products/{product}/restore", h.Restore).Name("products.restore")
 		route.Delete("/products/{product}/force", h.ForceDestroy).Name("products.force_destroy")
+		route.Post("/products/{product}/image", h.StoreImage).Name("products.image.store")
+		route.Delete("/products/{product}/image", h.DestroyImage).Name("products.image.destroy")
 		route.Post("/products/{product}/barcodes", h.StoreBarcode).Name("products.barcodes.store")
 		route.Patch("/products/{product}/barcodes/{barcode}/primary", h.SetPrimaryBarcode).Name("products.barcodes.primary")
 		route.Delete("/products/{product}/barcodes/{barcode}", h.DestroyBarcode).Name("products.barcodes.destroy")
 	})
 
 	route.Get("/products/{product}", h.Show).Name("products.show")
+	route.Get("/products/{product}/image", h.ShowImage).Name("products.image")
 }
 
 func RegisterAPI(route *routing.Router, resolve func(context.Context) *Service) {

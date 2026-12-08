@@ -98,6 +98,7 @@ type Shipment struct {
 	WeightGrams     int64      `json:"weight_grams" db:",default"`
 	ColliCount      int64      `json:"colli_count" db:",default"`
 	HandedOverTo    *string    `json:"handed_over_to"`
+	PodImagePath    *string    `json:"pod_image_path"`
 	Note            *string    `json:"note"`
 	PerformedBy     *int64     `json:"performed_by"`
 	DispatchedAt    *time.Time `json:"dispatched_at"`
