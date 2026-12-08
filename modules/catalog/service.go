@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"strings"
+	"time"
 
 	"go.laravel.com/db"
 	"go.laravel.com/pagination"
@@ -11,7 +12,10 @@ import (
 	"app/modules/shared"
 )
 
-const PerPage = 10
+const (
+	PerPage         = 10
+	barcodeCacheTTL = 5 * time.Minute
+)
 
 var ErrNotFound = errors.New("not found")
 
@@ -63,6 +67,7 @@ type Service struct {
 	products ProductRepository
 	barcodes BarcodeRepository
 	tx       shared.Transactor
+	cache    shared.Cache
 }
 
 func NewService(products ProductRepository, barcodes BarcodeRepository, tx shared.Transactor) *Service {
@@ -74,7 +79,15 @@ func NewService(products ProductRepository, barcodes BarcodeRepository, tx share
 		products: products,
 		barcodes: barcodes,
 		tx:       tx,
+		cache:    shared.NoopCache{},
 	}
+}
+
+func (s *Service) WithCache(c shared.Cache) *Service {
+	if c != nil {
+		s.cache = c
+	}
+	return s
 }
 
 func (s *Service) List(ctx context.Context, search string, trashed bool, page pagination.Page) (*pagination.Paginator[Product], error) {
@@ -107,23 +120,36 @@ func (s *Service) Create(ctx context.Context, in ProductInput) (Product, error) 
 		return Product{}, err
 	}
 
+	s.invalidateDashboard(ctx)
 	return p, nil
 }
 
 func (s *Service) Update(ctx context.Context, p *Product, in ProductInput) error {
 	in = in.normalized()
 
-	return s.products.Update(ctx, p, db.Values{
+	if err := s.products.Update(ctx, p, db.Values{
 		"name":        in.Name,
 		"sku":         in.SKU,
 		"price":       in.Price,
 		"stock":       in.Stock,
 		"description": in.description(),
-	})
+	}); err != nil {
+		return err
+	}
+
+	s.invalidateDashboard(ctx)
+	s.invalidateProductBarcodes(ctx, p.ID)
+	return nil
 }
 
 func (s *Service) Delete(ctx context.Context, p *Product) error {
-	return s.products.Delete(ctx, p)
+	if err := s.products.Delete(ctx, p); err != nil {
+		return err
+	}
+
+	s.invalidateDashboard(ctx)
+	s.invalidateProductBarcodes(ctx, p.ID)
+	return nil
 }
 
 func (s *Service) Restore(ctx context.Context, id int64) (Product, error) {
@@ -136,6 +162,8 @@ func (s *Service) Restore(ctx context.Context, id int64) (Product, error) {
 		return Product{}, err
 	}
 
+	s.invalidateDashboard(ctx)
+	s.invalidateProductBarcodes(ctx, p.ID)
 	return p, nil
 }
 
@@ -145,10 +173,13 @@ func (s *Service) ForceDelete(ctx context.Context, id int64) (Product, error) {
 		return Product{}, err
 	}
 
+	codes := s.collectProductBarcodeCodes(ctx, p.ID)
 	if err := s.products.ForceDelete(ctx, &p); err != nil {
 		return Product{}, err
 	}
 
+	s.invalidateDashboard(ctx)
+	s.invalidateBarcodeCodes(ctx, codes...)
 	return p, nil
 }
 
@@ -187,6 +218,8 @@ func (s *Service) AddBarcode(ctx context.Context, productID int64, in BarcodeInp
 		return Barcode{}, err
 	}
 
+	s.invalidateDashboard(ctx)
+	s.invalidateBarcodeCodes(ctx, created.Code)
 	return created, nil
 }
 
@@ -210,6 +243,8 @@ func (s *Service) SetPrimaryBarcode(ctx context.Context, productID, barcodeID in
 		return Barcode{}, err
 	}
 
+	s.invalidateDashboard(ctx)
+	s.invalidateBarcodeCodes(ctx, b.Code)
 	return b, nil
 }
 
@@ -245,6 +280,8 @@ func (s *Service) DeleteBarcode(ctx context.Context, productID, barcodeID int64)
 		return Barcode{}, err
 	}
 
+	s.invalidateDashboard(ctx)
+	s.invalidateBarcodeCodes(ctx, b.Code)
 	return b, nil
 }
 
@@ -254,13 +291,50 @@ func (s *Service) LookupBarcode(ctx context.Context, code string) (Barcode, erro
 		return Barcode{}, ErrNotFound
 	}
 
-	b, err := s.barcodes.FindByCode(ctx, code)
-	if err != nil {
-		return Barcode{}, err
-	}
-	if b.Product == nil || b.Product.DeletedAt != nil {
-		return Barcode{}, ErrNotFound
-	}
+	return shared.RememberJSON(ctx, s.cache, shared.CacheKeyBarcode(code), barcodeCacheTTL, func(ctx context.Context) (Barcode, error) {
+		b, err := s.barcodes.FindByCode(ctx, code)
+		if err != nil {
+			return Barcode{}, err
+		}
+		if b.Product == nil || b.Product.DeletedAt != nil {
+			return Barcode{}, ErrNotFound
+		}
+		return b, nil
+	})
+}
 
-	return b, nil
+func (s *Service) invalidateDashboard(ctx context.Context) {
+	shared.InvalidateOutsideTx(ctx, s.cache, shared.CacheKeyDashboardOverview)
+}
+
+func (s *Service) collectProductBarcodeCodes(ctx context.Context, productID int64) []string {
+	barcodes, err := s.barcodes.ListByProduct(ctx, productID)
+	if err != nil || len(barcodes) == 0 {
+		return nil
+	}
+	codes := make([]string, 0, len(barcodes))
+	for _, b := range barcodes {
+		if b.Code != "" {
+			codes = append(codes, b.Code)
+		}
+	}
+	return codes
+}
+
+func (s *Service) invalidateProductBarcodes(ctx context.Context, productID int64) {
+	codes := s.collectProductBarcodeCodes(ctx, productID)
+	s.invalidateBarcodeCodes(ctx, codes...)
+}
+
+func (s *Service) invalidateBarcodeCodes(ctx context.Context, codes ...string) {
+	if len(codes) == 0 {
+		return
+	}
+	keys := make([]string, 0, len(codes))
+	for _, code := range codes {
+		if code != "" {
+			keys = append(keys, shared.CacheKeyBarcode(code))
+		}
+	}
+	shared.InvalidateOutsideTx(ctx, s.cache, keys...)
 }

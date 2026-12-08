@@ -25,4 +25,5 @@ var All = []db.Migration{
 	{Name: "2026_12_08_000015_add_audit_user_columns", Run: addAuditUserColumns},
 	{Name: "2026_12_08_000016_create_blocked_ips_table", Run: createBlockedIPsTable},
 	{Name: "2026_12_08_000017_create_security_events_table", Run: createSecurityEventsTable},
+	{Name: "2026_12_08_000018_create_error_logs_table", Run: createErrorLogsTable},
 }

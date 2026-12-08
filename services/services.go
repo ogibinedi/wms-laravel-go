@@ -14,6 +14,7 @@ import (
 	"app/modules/dashboard"
 	"app/modules/inbound"
 	"app/modules/inventory"
+	"app/modules/monitoring"
 	"app/modules/outbound"
 	"app/modules/security"
 	"app/modules/shared"
@@ -23,29 +24,32 @@ import (
 // Services is the composition root: repositories and transactors are wired into
 // module services here and handlers reach them through From(ctx).
 type Services struct {
-	Auth      *authmod.Service
-	Catalog   *catalog.Service
-	Inventory *inventory.Service
-	Inbound   *inbound.Service
-	Outbound  *outbound.Service
-	Shipping  *shipping.Service
-	Security  *security.Service
-	Dashboard *dashboard.Service
+	Auth       *authmod.Service
+	Catalog    *catalog.Service
+	Inventory  *inventory.Service
+	Inbound    *inbound.Service
+	Outbound   *outbound.Service
+	Shipping   *shipping.Service
+	Security   *security.Service
+	Monitoring *monitoring.Service
+	Dashboard  *dashboard.Service
 }
 
 func New(env *config.Env, app *laravel.App) Services {
+	cacheStore := shared.NewLaravelCache()
+
 	catSvc := catalog.NewService(
 		catalog.NewProductRepository(),
 		catalog.NewBarcodeRepository(),
 		shared.NewTransactor(shared.DefaultTxAttempts),
-	)
+	).WithCache(cacheStore)
 	invSvc := inventory.NewService(
 		inventory.NewLocationRepository(),
 		inventory.NewBalanceRepository(),
 		inventory.NewMovementRepository(),
 		inventory.NewProductLookupRepository(),
 		shared.NewTransactor(25),
-	)
+	).WithCache(cacheStore)
 	inbSvc := inbound.NewService(
 		inbound.NewSupplierRepository(),
 		inbound.NewReceiptRepository(),
@@ -53,14 +57,14 @@ func New(env *config.Env, app *laravel.App) Services {
 		catalogBarcodeAdapter{catalog: catSvc},
 		inventoryReceiverAdapter{inventory: invSvc},
 		shared.NewTransactor(10),
-	)
+	).WithCache(cacheStore)
 	outSvc := outbound.NewService(
 		outbound.NewOrderRepository(),
 		outbound.NewReferenceRepository(),
 		outboundBarcodeAdapter{catalog: catSvc},
 		inventoryAllocatorAdapter{inventory: invSvc},
 		shared.NewTransactor(25),
-	)
+	).WithCache(cacheStore)
 	shpSvc := shipping.NewService(
 		shipping.NewCourierRepository(),
 		shipping.NewShipmentRepository(),
@@ -68,24 +72,29 @@ func New(env *config.Env, app *laravel.App) Services {
 		outboundOrderAdapter{outbound: outSvc},
 		inventoryFulfillerAdapter{inventory: invSvc},
 		shared.NewTransactor(25),
-	)
+	).WithCache(cacheStore)
 
 	secSvc := security.NewService(
 		security.NewBlockedIPRepository(),
 		security.NewEventRepository(),
 	)
+	monSvc := monitoring.NewService(
+		monitoring.NewErrorLogRepository(),
+		cacheStore,
+	)
 	authSvc := authmod.NewService(authmod.NewUserRepository()).
 		WithSecurityRecorder(securityRecorderAdapter{security: secSvc})
 
 	return Services{
-		Auth:      authSvc,
-		Catalog:   catSvc,
-		Inventory: invSvc,
-		Inbound:   inbSvc,
-		Outbound:  outSvc,
-		Shipping:  shpSvc,
-		Security:  secSvc,
-		Dashboard: dashboard.NewService(),
+		Auth:       authSvc,
+		Catalog:    catSvc,
+		Inventory:  invSvc,
+		Inbound:    inbSvc,
+		Outbound:   outSvc,
+		Shipping:   shpSvc,
+		Security:   secSvc,
+		Monitoring: monSvc,
+		Dashboard:  dashboard.NewService(cacheStore),
 	}
 }
 

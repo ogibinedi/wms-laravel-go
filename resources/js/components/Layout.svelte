@@ -112,6 +112,13 @@
                     perm: 'manage_users',
                     match: (u) => u.startsWith('/security'),
                 },
+                {
+                    href: '/monitoring/errors',
+                    label: 'Error & Log',
+                    icon: 'fa-bug',
+                    perm: 'manage_users',
+                    match: (u) => u.startsWith('/monitoring'),
+                },
             ],
         },
     ];

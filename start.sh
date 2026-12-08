@@ -9,12 +9,27 @@ DATADIR="$PREFIX/var/lib/mysql"
 SOCK="$PREFIX/var/run/mysqld.sock"
 STARTED_DB=0
 DB_PID=""
+STARTED_REDIS=0
+REDIS_PID=""
 
 db_ready() {
     mariadb-admin -u root --socket="$SOCK" ping >/dev/null 2>&1
 }
 
+redis_ready() {
+    command -v redis-cli >/dev/null 2>&1 && redis-cli ping >/dev/null 2>&1
+}
+
+needs_redis() {
+    [[ -f .env ]] && grep -qE '^(CACHE_STORE|SESSION_DRIVER|QUEUE_CONNECTION)=.*redis' .env
+}
+
 cleanup() {
+    if [[ "$STARTED_REDIS" -eq 1 && -n "$REDIS_PID" ]]; then
+        echo "Menghentikan Redis (PID $REDIS_PID)..."
+        kill "$REDIS_PID" 2>/dev/null || true
+        wait "$REDIS_PID" 2>/dev/null || true
+    fi
     if [[ "$STARTED_DB" -eq 1 && -n "$DB_PID" ]]; then
         echo ""
         echo "Menghentikan MariaDB (PID $DB_PID)..."
@@ -41,6 +56,29 @@ if ! db_ready; then
     if ! db_ready; then
         echo "Gagal menyalakan MariaDB. Cek storage/logs/mariadb.log" >&2
         exit 1
+    fi
+fi
+
+if needs_redis && ! redis_ready; then
+    if command -v redis-server >/dev/null 2>&1; then
+        mkdir -p storage/logs
+        echo "Menyalakan Redis..."
+        redis-server --daemonize no >storage/logs/redis.log 2>&1 &
+        REDIS_PID=$!
+        STARTED_REDIS=1
+
+        for _ in $(seq 1 10); do
+            if redis_ready; then
+                break
+            fi
+            sleep 0.5
+        done
+
+        if ! redis_ready; then
+            echo "Peringatan: Redis belum merespons, cek storage/logs/redis.log" >&2
+        fi
+    else
+        echo "Peringatan: .env meminta Redis, tetapi redis-server tidak ditemukan." >&2
     fi
 fi
 

@@ -68,6 +68,7 @@ type Service struct {
 	barcodes BarcodeLookup
 	stock    StockAllocator
 	tx       shared.Transactor
+	cache    shared.Cache
 }
 
 func NewService(
@@ -87,7 +88,19 @@ func NewService(
 		barcodes: barcodes,
 		stock:    stock,
 		tx:       tx,
+		cache:    shared.NoopCache{},
 	}
+}
+
+func (s *Service) WithCache(c shared.Cache) *Service {
+	if c != nil {
+		s.cache = c
+	}
+	return s
+}
+
+func (s *Service) invalidateDashboard(ctx context.Context) {
+	shared.InvalidateOutsideTx(ctx, s.cache, shared.CacheKeyDashboardOverview)
 }
 
 func (s *Service) ListOrders(ctx context.Context, search, status string, page pagination.Page) (*pagination.Paginator[OutboundOrder], error) {
@@ -257,6 +270,9 @@ func (s *Service) ReserveOrder(ctx context.Context, orderID, version int64) (Out
 		return nil
 	})
 
+	if err == nil {
+		s.invalidateDashboard(ctx)
+	}
 	return updated, err
 }
 
@@ -640,6 +656,9 @@ func (s *Service) MarkShipped(ctx context.Context, orderID int64) (OutboundOrder
 		return nil
 	})
 
+	if err == nil {
+		s.invalidateDashboard(ctx)
+	}
 	return updated, shippedItems, err
 }
 
@@ -699,6 +718,9 @@ func (s *Service) CancelOrder(ctx context.Context, orderID, version int64) (Outb
 		return nil
 	})
 
+	if err == nil {
+		s.invalidateDashboard(ctx)
+	}
 	return cancelled, err
 }
 

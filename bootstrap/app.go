@@ -53,6 +53,10 @@ func Options() laravel.Options {
 		Users: []laravel.UserProvider{laravel.Users[models.User](models.Users{})},
 		Views: resources.Views,
 
+		Errors: web.Errors{
+			Report: reportError,
+		},
+
 		Drivers:    []db.Driver{mysql.Driver},
 		Migrations: migrations.All,
 		Schema:     schema.Dumps,
@@ -65,6 +69,21 @@ func Options() laravel.Options {
 
 		Services: laravel.BuildServices(services.New),
 	}
+}
+
+func reportError(ctx context.Context, err error) {
+	defer func() {
+		_ = recover()
+	}()
+
+	if err == nil {
+		return
+	}
+	svcs := services.From(ctx)
+	if svcs == nil || svcs.Monitoring == nil {
+		return
+	}
+	svcs.Monitoring.RecordError(ctx, err)
 }
 
 func share(r *web.Request) (inertia.Props, error) {

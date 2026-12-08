@@ -80,6 +80,7 @@ type Service struct {
 	orders    OrderPort
 	stock     StockFulfiller
 	tx        shared.Transactor
+	cache     shared.Cache
 }
 
 func NewService(
@@ -101,7 +102,19 @@ func NewService(
 		orders:    orders,
 		stock:     stock,
 		tx:        tx,
+		cache:     shared.NoopCache{},
 	}
+}
+
+func (s *Service) WithCache(c shared.Cache) *Service {
+	if c != nil {
+		s.cache = c
+	}
+	return s
+}
+
+func (s *Service) invalidateDashboard(ctx context.Context) {
+	shared.InvalidateOutsideTx(ctx, s.cache, shared.CacheKeyDashboardOverview)
 }
 
 func (s *Service) ListCouriers(ctx context.Context, search string, trashed bool, page pagination.Page) (*pagination.Paginator[Courier], error) {
@@ -393,6 +406,9 @@ func (s *Service) DispatchShipment(ctx context.Context, id int64, in DispatchInp
 		return nil
 	})
 
+	if err == nil {
+		s.invalidateDashboard(ctx)
+	}
 	return dispatched, err
 }
 

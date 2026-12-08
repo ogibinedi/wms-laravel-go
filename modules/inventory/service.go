@@ -79,6 +79,7 @@ type Service struct {
 	movements MovementRepository
 	products  ProductLookupRepository
 	tx        shared.Transactor
+	cache     shared.Cache
 }
 
 func NewService(
@@ -98,7 +99,19 @@ func NewService(
 		movements: movements,
 		products:  products,
 		tx:        tx,
+		cache:     shared.NoopCache{},
 	}
+}
+
+func (s *Service) WithCache(c shared.Cache) *Service {
+	if c != nil {
+		s.cache = c
+	}
+	return s
+}
+
+func (s *Service) invalidateDashboard(ctx context.Context) {
+	shared.InvalidateOutsideTx(ctx, s.cache, shared.CacheKeyDashboardOverview)
 }
 
 func (s *Service) ListLocations(ctx context.Context, search string, trashed bool, page pagination.Page) (*pagination.Paginator[Location], error) {
@@ -128,17 +141,22 @@ func (s *Service) CreateLocation(ctx context.Context, in LocationInput) (Locatio
 	if err := s.locations.Create(ctx, &loc); err != nil {
 		return Location{}, err
 	}
+	s.invalidateDashboard(ctx)
 	return loc, nil
 }
 
 func (s *Service) UpdateLocation(ctx context.Context, loc *Location, in LocationInput) error {
 	in = in.normalized()
-	return s.locations.Update(ctx, loc, db.Values{
+	if err := s.locations.Update(ctx, loc, db.Values{
 		"code":      in.Code,
 		"name":      in.Name,
 		"zone":      in.Zone,
 		"is_active": in.IsActive,
-	})
+	}); err != nil {
+		return err
+	}
+	s.invalidateDashboard(ctx)
+	return nil
 }
 
 func (s *Service) DeleteLocation(ctx context.Context, loc *Location) error {
@@ -149,7 +167,11 @@ func (s *Service) DeleteLocation(ctx context.Context, loc *Location) error {
 	if hasStock {
 		return ErrLocationHasStock
 	}
-	return s.locations.Delete(ctx, loc)
+	if err := s.locations.Delete(ctx, loc); err != nil {
+		return err
+	}
+	s.invalidateDashboard(ctx)
+	return nil
 }
 
 func (s *Service) RestoreLocation(ctx context.Context, id int64) (Location, error) {
@@ -160,6 +182,7 @@ func (s *Service) RestoreLocation(ctx context.Context, id int64) (Location, erro
 	if err := s.locations.Restore(ctx, &loc); err != nil {
 		return Location{}, err
 	}
+	s.invalidateDashboard(ctx)
 	return loc, nil
 }
 
@@ -171,6 +194,7 @@ func (s *Service) ForceDeleteLocation(ctx context.Context, id int64) (Location, 
 	if err := s.locations.ForceDelete(ctx, &loc); err != nil {
 		return Location{}, err
 	}
+	s.invalidateDashboard(ctx)
 	return loc, nil
 }
 
@@ -300,6 +324,9 @@ func (s *Service) Adjust(ctx context.Context, in AdjustInput) (Movement, error) 
 		return nil
 	})
 
+	if err == nil {
+		s.invalidateDashboard(ctx)
+	}
 	return out, err
 }
 
@@ -415,6 +442,9 @@ func (s *Service) Transfer(ctx context.Context, in TransferInput) (TransferResul
 		return nil
 	})
 
+	if err == nil {
+		s.invalidateDashboard(ctx)
+	}
 	return result, err
 }
 
@@ -489,6 +519,9 @@ func (s *Service) mutate(
 		return nil
 	})
 
+	if err == nil {
+		s.invalidateDashboard(ctx)
+	}
 	return out, err
 }
 

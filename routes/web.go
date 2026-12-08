@@ -15,6 +15,7 @@ import (
 	"app/modules/dashboard"
 	"app/modules/inbound"
 	"app/modules/inventory"
+	"app/modules/monitoring"
 	"app/modules/outbound"
 	"app/modules/security"
 	"app/modules/shipping"
@@ -42,6 +43,10 @@ func Web(route *routing.Router, cfg *config.Config) {
 
 		security.RegisterWeb(route, func(ctx context.Context) *security.Service {
 			return services.From(ctx).Security
+		})
+
+		monitoring.RegisterWeb(route, func(ctx context.Context) *monitoring.Service {
+			return services.From(ctx).Monitoring
 		})
 
 		dashboard.RegisterWeb(route, func(ctx context.Context) *dashboard.Service {

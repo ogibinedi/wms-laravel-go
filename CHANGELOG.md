@@ -10,6 +10,9 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), versioning: [S
 - `scripts/ci.sh`: runner Local CI 6 tahap untuk Termux (`gofmt`, `go vet`, unit test, feature test dengan auto-start MariaDB sementara, `npm run build`, dan `go build`), mendukung mode `--fast` dan `--no-build`.
 - `scripts/release.sh`: otomasi pembuatan annotated Git tag SemVer (`vX.Y.Z` atau bump `patch`/`minor`/`major`) dengan guardrail working tree bersih, verifikasi CI lokal, ekstraksi catatan rilis dari `CHANGELOG.md`, dan rebuild binary `./app`.
 - `.githooks/pre-push` & `scripts/install-hooks.sh`: hook Git terversi yang otomatis menjalankan `./scripts/ci.sh --fast` sebelum push.
+- `commands/db_backup.go` & `commands/schedule.go`: perintah konsol `db:backup` (dump MariaDB terkompresi gzip dengan rotasi `--keep`), `db:backups`, dan `db:restore`, plus jadwal harian `02:00` di scheduler.
+- `modules/monitoring/` & `Monitoring/Errors.svelte`: pelacakan error server & panic (`error_logs` dengan deduplikasi fingerprint dan stack trace) via `web.Errors.Report`, panel admin `/monitoring/errors`, tail file log harian `storage/logs/laravel-*.log`, serta pengaktifan `LOG_CHANNEL=stderr,daily` (`LOG_DAILY_DAYS=14`).
+- `modules/shared/cache.go` & caching domain: integrasi `go.laravel.com/cache` (`RememberJSON`) untuk `dashboard.Service.Overview` (TTL 60 detik) dan `catalog.Service.LookupBarcode` (TTL 5 menit) dengan invalidasi otomatis pasca-mutasi di luar transaksi, tombol flush cache admin, dan auto-start Redis opsional di `start.sh`.
 
 ## [1.0.0] - 2026-12-08 (Fase 6 Auth, RBAC & Defense-in-Depth Security Hardening)
 

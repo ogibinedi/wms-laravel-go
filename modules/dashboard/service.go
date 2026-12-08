@@ -7,12 +7,26 @@ import (
 
 	"go.laravel.com/date"
 	"go.laravel.com/db"
+
+	"app/modules/shared"
 )
 
-type Service struct{}
+const overviewCacheTTL = 60 * time.Second
 
-func NewService() *Service {
-	return &Service{}
+type Service struct {
+	cache shared.Cache
+	ttl   time.Duration
+}
+
+func NewService(c ...shared.Cache) *Service {
+	var store shared.Cache = shared.NoopCache{}
+	if len(c) > 0 && c[0] != nil {
+		store = c[0]
+	}
+	return &Service{
+		cache: store,
+		ttl:   overviewCacheTTL,
+	}
 }
 
 type rawDailyRow struct {
@@ -22,6 +36,10 @@ type rawDailyRow struct {
 }
 
 func (s *Service) Overview(ctx context.Context) (Overview, error) {
+	return shared.RememberJSON(ctx, s.cache, shared.CacheKeyDashboardOverview, s.ttl, s.loadOverview)
+}
+
+func (s *Service) loadOverview(ctx context.Context) (Overview, error) {
 	kpis, err := loadKPIs(ctx)
 	if err != nil {
 		return Overview{}, err

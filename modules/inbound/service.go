@@ -77,6 +77,7 @@ type Service struct {
 	barcodes  BarcodeLookup
 	stock     StockReceiver
 	tx        shared.Transactor
+	cache     shared.Cache
 }
 
 func NewService(
@@ -98,7 +99,19 @@ func NewService(
 		barcodes:  barcodes,
 		stock:     stock,
 		tx:        tx,
+		cache:     shared.NoopCache{},
 	}
+}
+
+func (s *Service) WithCache(c shared.Cache) *Service {
+	if c != nil {
+		s.cache = c
+	}
+	return s
+}
+
+func (s *Service) invalidateDashboard(ctx context.Context) {
+	shared.InvalidateOutsideTx(ctx, s.cache, shared.CacheKeyDashboardOverview)
 }
 
 func (s *Service) ListSuppliers(ctx context.Context, search string, trashed bool, page pagination.Page) (*pagination.Paginator[Supplier], error) {
@@ -129,18 +142,23 @@ func (s *Service) CreateSupplier(ctx context.Context, in SupplierInput) (Supplie
 	if err := s.suppliers.Create(ctx, &sup); err != nil {
 		return Supplier{}, err
 	}
+	s.invalidateDashboard(ctx)
 	return sup, nil
 }
 
 func (s *Service) UpdateSupplier(ctx context.Context, sup *Supplier, in SupplierInput) error {
 	in = in.normalized()
-	return s.suppliers.Update(ctx, sup, db.Values{
+	if err := s.suppliers.Update(ctx, sup, db.Values{
 		"code":    in.Code,
 		"name":    in.Name,
 		"phone":   nullableString(in.Phone),
 		"email":   nullableString(in.Email),
 		"address": nullableString(in.Address),
-	})
+	}); err != nil {
+		return err
+	}
+	s.invalidateDashboard(ctx)
+	return nil
 }
 
 func (s *Service) DeleteSupplier(ctx context.Context, sup *Supplier) error {
@@ -151,7 +169,11 @@ func (s *Service) DeleteSupplier(ctx context.Context, sup *Supplier) error {
 	if hasReceipts {
 		return ErrSupplierHasReceipts
 	}
-	return s.suppliers.Delete(ctx, sup)
+	if err := s.suppliers.Delete(ctx, sup); err != nil {
+		return err
+	}
+	s.invalidateDashboard(ctx)
+	return nil
 }
 
 func (s *Service) RestoreSupplier(ctx context.Context, id int64) (Supplier, error) {
@@ -162,6 +184,7 @@ func (s *Service) RestoreSupplier(ctx context.Context, id int64) (Supplier, erro
 	if err := s.suppliers.Restore(ctx, &sup); err != nil {
 		return Supplier{}, err
 	}
+	s.invalidateDashboard(ctx)
 	return sup, nil
 }
 
@@ -173,6 +196,7 @@ func (s *Service) ForceDeleteSupplier(ctx context.Context, id int64) (Supplier, 
 	if err := s.suppliers.ForceDelete(ctx, &sup); err != nil {
 		return Supplier{}, err
 	}
+	s.invalidateDashboard(ctx)
 	return sup, nil
 }
 
@@ -226,6 +250,7 @@ func (s *Service) CreateReceipt(ctx context.Context, in CreateReceiptInput) (Inb
 	if err := s.receipts.Create(ctx, &r); err != nil {
 		return InboundReceipt{}, err
 	}
+	s.invalidateDashboard(ctx)
 	return r, nil
 }
 
@@ -258,11 +283,14 @@ func (s *Service) SaveItem(ctx context.Context, receiptID int64, in SaveItemInpu
 		saved = item
 		return nil
 	})
+	if err == nil {
+		s.invalidateDashboard(ctx)
+	}
 	return saved, err
 }
 
 func (s *Service) RemoveItem(ctx context.Context, receiptID, itemID int64) error {
-	return s.tx.Transaction(ctx, func(txCtx context.Context) error {
+	err := s.tx.Transaction(ctx, func(txCtx context.Context) error {
 		r, err := s.receipts.LockByID(txCtx, receiptID)
 		if err != nil {
 			return err
@@ -272,6 +300,10 @@ func (s *Service) RemoveItem(ctx context.Context, receiptID, itemID int64) error
 		}
 		return s.receipts.DeleteItem(txCtx, receiptID, itemID)
 	})
+	if err == nil {
+		s.invalidateDashboard(ctx)
+	}
+	return err
 }
 
 func (s *Service) ScanBarcode(ctx context.Context, receiptID int64, in ScanInput) (ScanResult, error) {
@@ -343,6 +375,9 @@ func (s *Service) ScanBarcode(ctx context.Context, receiptID int64, in ScanInput
 		}
 		return nil
 	})
+	if err == nil && !out.Duplicate {
+		s.invalidateDashboard(ctx)
+	}
 	return out, err
 }
 
@@ -415,6 +450,9 @@ func (s *Service) CompleteReceipt(ctx context.Context, receiptID, version int64)
 		return nil
 	})
 
+	if err == nil {
+		s.invalidateDashboard(ctx)
+	}
 	return completed, err
 }
 
@@ -448,6 +486,9 @@ func (s *Service) CancelReceipt(ctx context.Context, receiptID, version int64) (
 		return nil
 	})
 
+	if err == nil {
+		s.invalidateDashboard(ctx)
+	}
 	return cancelled, err
 }
 
