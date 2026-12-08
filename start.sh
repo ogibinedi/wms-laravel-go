@@ -1,0 +1,61 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+cd "$(dirname "$0")"
+
+PORT="${1:-8000}"
+PREFIX="${PREFIX:-/data/data/com.termux/files/usr}"
+DATADIR="$PREFIX/var/lib/mysql"
+SOCK="$PREFIX/var/run/mysqld.sock"
+STARTED_DB=0
+DB_PID=""
+
+db_ready() {
+    mariadb-admin -u root --socket="$SOCK" ping >/dev/null 2>&1
+}
+
+cleanup() {
+    if [[ "$STARTED_DB" -eq 1 && -n "$DB_PID" ]]; then
+        echo ""
+        echo "Menghentikan MariaDB (PID $DB_PID)..."
+        kill "$DB_PID" 2>/dev/null || true
+        wait "$DB_PID" 2>/dev/null || true
+    fi
+}
+trap cleanup EXIT INT TERM
+
+if ! db_ready; then
+    mkdir -p storage/logs
+    echo "Menyalakan MariaDB..."
+    mariadbd --datadir="$DATADIR" >storage/logs/mariadb.log 2>&1 &
+    DB_PID=$!
+    STARTED_DB=1
+
+    for _ in $(seq 1 20); do
+        if db_ready; then
+            break
+        fi
+        sleep 1
+    done
+
+    if ! db_ready; then
+        echo "Gagal menyalakan MariaDB. Cek storage/logs/mariadb.log" >&2
+        exit 1
+    fi
+fi
+
+if [[ ! -f public/build/manifest.json ]]; then
+    echo "Build aset frontend..."
+    npm run build
+fi
+
+if [[ ! -x ./app ]]; then
+    echo "Build binary Go..."
+    go build -o app .
+fi
+
+./app migrate
+
+echo "Buka di browser HP: http://127.0.0.1:${PORT}"
+echo "Tekan Ctrl+C untuk menghentikan server."
+./app serve --port "$PORT"

@@ -1,0 +1,27 @@
+{
+    "private": true,
+    "type": "module",
+    "scripts": {
+        "dev": "concurrently --kill-others --names server,queue,vite --prefix-colors blue,green,magenta \"npm run dev:server\" \"npm run dev:queue\" \"npm run dev:vite\"",
+        "dev:server": "go run github.com/air-verse/air@v1.67.4",
+        "dev:queue": "go run github.com/air-verse/air@v1.67.4 -tmp_dir storage/framework/air-queue -build.args_bin queue:work",
+        "dev:vite": "vite",
+        "build": "vite build"
+    },
+    "dependencies": {
+        "@fortawesome/fontawesome-free": "^7.3.1",
+        "@inertiajs/svelte": "^3.11.0",
+        "bootstrap": "^5.3.9",
+        "jsbarcode": "^3.12.3",
+        "svelte": "^5.60.2"
+    },
+    "devDependencies": {
+        "@sveltejs/vite-plugin-svelte": "^7.3.3",
+        "concurrently": "^10.0.6",
+        "laravel-vite-plugin": "^3.2.1",
+        "vite": "^8.4.1"
+    },
+    "engines": {
+        "node": "^22.18.0 || ^24.11.0 || >=26.0.0"
+    }
+}
