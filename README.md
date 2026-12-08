@@ -2,11 +2,11 @@
 
 **Warehouse Management System (Inventory Gudang → Inbound → Outbound → Shipping)** full-stack dengan arsitektur **Modular Monolith**, dibangun menggunakan **Laravel for Go (`go.laravel.com`)**, **Inertia v3 + Svelte 5 (Pure JS)**, **Bootstrap 5.3**, dan **MariaDB**.
 
-[![Go Version](https://img.shields.io/badge/Go-1.27-00ADD8?style=flat-square&logo=go)](https://go.dev/)
-[![Laravel for Go](https://img.shields.io/badge/Laravel%20for%20Go-v0.2.0-FF2D20?style=flat-square)](https://go.laravel.com)
-[![Svelte](https://img.shields.io/badge/Svelte-5%20%2B%20Inertia%20v3-FF3E00?style=flat-square&logo=svelte)](https://svelte.dev/)
-[![MariaDB](https://img.shields.io/badge/MariaDB-InnoDB%20Concurrency-003545?style=flat-square&logo=mariadb)](https://mariadb.org/)
-[![License: MIT](https://img.shields.io/badge/License-MIT-green?style=flat-square)](./LICENSE.md)
+[![Go Version](./docs/badges/go.svg)](https://go.dev/)
+[![Laravel for Go](./docs/badges/laravel-go.svg)](https://go.laravel.com)
+[![Svelte](./docs/badges/svelte.svg)](https://svelte.dev/)
+[![MariaDB](./docs/badges/mariadb.svg)](https://mariadb.org/)
+[![License: MIT](./docs/badges/license-mit.svg)](./LICENSE.md)
 
 Dikembangkan & dikelola oleh **Igoy Creative Lab.** · Repositori: [`ogibinedi/wms-laravel-go`](https://github.com/ogibinedi/wms-laravel-go)
 
