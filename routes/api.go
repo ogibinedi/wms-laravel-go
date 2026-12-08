@@ -6,6 +6,8 @@ import (
 	"go.laravel.com/middleware"
 	"go.laravel.com/routing"
 	"go.laravel.com/web"
+
+	"app/buildinfo"
 )
 
 func API(route *routing.Router, cfg *config.Config) {
@@ -14,5 +16,10 @@ func API(route *routing.Router, cfg *config.Config) {
 }
 
 func version(*web.Request) *web.Response {
-	return web.JSON(map[string]string{"laravel": laravel.Version})
+	return web.JSON(map[string]string{
+		"app":      buildinfo.Version,
+		"commit":   buildinfo.Commit,
+		"built_at": buildinfo.BuildTime,
+		"laravel":  laravel.Version,
+	})
 }

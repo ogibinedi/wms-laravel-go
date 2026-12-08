@@ -5,6 +5,12 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), versioning: [S
 
 ## [Unreleased]
 
+### Added
+- `buildinfo`: paket metadata build (`Version`, `Commit`, `BuildTime`) yang disuntikkan saat compile via `-ldflags` di `start.sh`, `scripts/ci.sh`, dan `scripts/release.sh`, serta diekspos oleh `GET /api/version`.
+- `scripts/ci.sh`: runner Local CI 6 tahap untuk Termux (`gofmt`, `go vet`, unit test, feature test dengan auto-start MariaDB sementara, `npm run build`, dan `go build`), mendukung mode `--fast` dan `--no-build`.
+- `scripts/release.sh`: otomasi pembuatan annotated Git tag SemVer (`vX.Y.Z` atau bump `patch`/`minor`/`major`) dengan guardrail working tree bersih, verifikasi CI lokal, ekstraksi catatan rilis dari `CHANGELOG.md`, dan rebuild binary `./app`.
+- `.githooks/pre-push` & `scripts/install-hooks.sh`: hook Git terversi yang otomatis menjalankan `./scripts/ci.sh --fast` sebelum push.
+
 ## [1.0.0] - 2026-12-08 (Fase 6 Auth, RBAC & Defense-in-Depth Security Hardening)
 
 ### Added

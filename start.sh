@@ -51,7 +51,10 @@ fi
 
 if [[ ! -x ./app ]]; then
     echo "Build binary Go..."
-    go build -o app .
+    APP_VERSION="$(git describe --tags --exact-match 2>/dev/null || git describe --tags --always --dirty 2>/dev/null || echo dev)"
+    GIT_COMMIT="$(git rev-parse --short HEAD 2>/dev/null || echo none)"
+    BUILD_TIME="$(date -u +%Y-%m-%dT%H:%M:%SZ)"
+    go build -ldflags "-s -w -X app/buildinfo.Version=${APP_VERSION} -X app/buildinfo.Commit=${GIT_COMMIT} -X app/buildinfo.BuildTime=${BUILD_TIME}" -o app .
 fi
 
 ./app migrate
