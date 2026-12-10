@@ -2,6 +2,8 @@ package bootstrap
 
 import (
 	"context"
+	"errors"
+	"net/http"
 
 	laravel "go.laravel.com"
 	"go.laravel.com/auth"
@@ -9,6 +11,7 @@ import (
 	"go.laravel.com/db"
 	"go.laravel.com/db/mysql"
 	"go.laravel.com/inertia"
+	"go.laravel.com/middleware"
 	"go.laravel.com/web"
 
 	"app/commands"
@@ -55,6 +58,7 @@ func Options() laravel.Options {
 
 		Errors: web.Errors{
 			Report: reportError,
+			Render: renderError,
 		},
 
 		Drivers:    []db.Driver{mysql.Driver},
@@ -84,6 +88,16 @@ func reportError(ctx context.Context, err error) {
 		return
 	}
 	svcs.Monitoring.RecordError(ctx, err)
+}
+
+func renderError(r *web.Request, err error) *web.Response {
+	if errors.Is(err, middleware.ErrCSRFTokenMismatch) && r.Header.Get("X-Inertia") != "" {
+		return web.Back().
+			WithStatus(http.StatusSeeOther).
+			With("status", "Sesi kamu sudah kedaluwarsa. Muat ulang halaman lalu coba lagi.")
+	}
+
+	return nil
 }
 
 func share(r *web.Request) (inertia.Props, error) {
