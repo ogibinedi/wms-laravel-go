@@ -12,7 +12,7 @@ Pendekatan **Modular Monolith** memisahkan domain ke dalam paket Go terisolasi d
 
 ### Aturan Batas Modul (*Module Boundaries*)
 
-1. Setiap modul bisnis (`catalog`, `inventory`, `inbound`, `outbound`, `shipping`, `auth`, `security`, `dashboard`) **tidak boleh** mengimpor `app/services`, `app/routes`, atau modul bisnis lain secara langsung.
+1. Setiap modul bisnis (`catalog`, `inventory`, `inbound`, `outbound`, `shipping`, `auth`, `security`, `monitoring`, `dashboard`) **tidak boleh** mengimpor `app/services`, `app/routes`, atau modul bisnis lain secara langsung.
 2. Kebutuhan data baca lintas-modul dilayani dengan *read-only projection struct* (misalnya `ProductRef` dan `LocationRef` di `inbound`, `outbound`, dan `shipping`) yang hanya memetakan kolom yang dibutuhkan ke tabel yang sama (`func (ProductRef) TableName() string`).
 3. Aksi atau validasi lintas-modul harus melalui **Port Interface** yang didefinisikan oleh modul pemanggil dan diimplementasikan lewat **Adapter** di [`services/services.go`](../services/services.go).
 4. Utilitas generik yang dipakai bersama berada di [`modules/shared/`](../modules/shared/).
@@ -66,7 +66,7 @@ flowchart LR
 
 ## 4. Fondasi DRY: `modules/shared/`
 
-Paket [`modules/shared/`](../modules/shared/) menyediakan 3 komponen utama agar kode CRUD, Soft Delete, dan Transaksi tidak diulang di tiap modul:
+Paket [`modules/shared/`](../modules/shared/) menyediakan 4 komponen utama agar kode CRUD, Soft Delete, Transaksi, dan Caching tidak diulang di tiap modul:
 
 1. **Generic Repository (`Base[T]`)** di [`modules/shared/repository.go`](../modules/shared/repository.go):
    Membungkus operasi dasar `Find`, `Create`, `Update`, dan `Delete` menggunakan Go generics (`go.laravel.com/model`).
@@ -77,6 +77,8 @@ Paket [`modules/shared/`](../modules/shared/) menyediakan 3 komponen utama agar 
 3. **Transactor (`DBTransactor` & `NoopTransactor`)** di [`modules/shared/tx.go`](../modules/shared/tx.go):
    - Production memakai `DBTransactor` dengan retry otomatis saat konflik konkurensi.
    - Unit test memakai `NoopTransactor` sehingga seluruh aturan bisnis dapat diuji dalam hitungan milidetik tanpa menjalankan MariaDB.
+4. **Application Cache (`RememberJSON`)** di [`modules/shared/cache.go`](../modules/shared/cache.go):
+   - Membungkus `go.laravel.com/cache` untuk caching JSON bertipe aman (digunakan oleh `dashboard.Service.Overview` dan `catalog.Service.LookupBarcode`) dengan dukungan invalidasi otomatis pasca-mutasi.
 
 ---
 

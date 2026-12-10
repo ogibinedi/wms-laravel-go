@@ -11,7 +11,7 @@ Setiap request HTTP masuk melewati pipeline berurutan yang dirangkai di [`bootst
 ```mermaid
 flowchart TD
     REQ["HTTP Request Masuk"] --> H["1. HardenedHeaders (CSP, X-Frame-Options, nosniff, HSTS, Cache-Control)"]
-    H --> BL["2. BodyLimit (Maks 1 MB -> 413 Payload Too Large)"]
+    H --> BL["2. BodyLimit (1 MB JSON/Form, 5 MB Multipart Upload -> 413)"]
     BL --> WAF["3. IPBlockAndWAF (Cek blocked_ips + Deteksi SQLi, XSS, Traversal, Probe)"]
     WAF --> TH["4. ThrottlePerMinute Bertingkat (guest-auth, web-global, api-scan, api-public)"]
     TH --> AUTH["5. auth.Session & auth.Authenticate (Akun is_active = true, EncryptHistory)"]
@@ -25,7 +25,7 @@ flowchart TD
 ## 2. Autentikasi, RBAC 5 Peran & Audit Trail
 
 ### Autentikasi & Session
-- Implementasi di [`models/user.go`](../models/user.go) dan [`modules/auth/`](../modules/auth/).
+- Implementasi di [`models/user.go`](../models/user.go) dan [`modules/auth/`](../modules/auth/), dengan `models.User` mengimplementasikan `auth.Authenticatable` dan `auth.MustVerifyEmail` (Laravel for Go `v0.3.0`).
 - Password di-hash menggunakan **bcrypt** (`BCRYPT_ROUNDS=12`).
 - Provider `models.Users` memaksa syarat `is_active = true` baik saat login (`FindForLogin`) maupun saat membaca session aktif (`Find`), sehingga staf yang dinonaktifkan otomatis kehilangan akses pada request berikutnya.
 - Inertia memakai `EncryptHistory: true` dan `inertia.ClearHistory` saat logout agar riwayat halaman sensitif tidak dapat dilihat lewat tombol *Back* browser setelah keluar.
@@ -71,7 +71,7 @@ Engine WAF berada di [`modules/security/waf.go`](../modules/security/waf.go) dan
 - `api-public` (`/api/version`): `60` request/menit.
 
 ### Payload DoS (`BodyLimit`)
-- Middleware global `security.BodyLimit{MaxBytes: 1 << 20}` membatasi body request maksimal **1 MB** (`http.MaxBytesReader` + cek `Content-Length`), mengembalikan `413 Payload Too Large` jika melebihi batas.
+- Middleware global `security.BodyLimit{MaxBytes: 1 << 20, UploadMaxBytes: 5 << 20}` membatasi body request maksimal **1 MB** untuk payload biasa dan **5 MB** untuk multipart upload gambar (`http.MaxBytesReader` + cek `Content-Length`), mengembalikan `413 Payload Too Large` jika melebihi batas.
 
 ### Browser Security Headers (`HardenedHeaders`)
 - `X-Frame-Options: DENY` & CSP `frame-ancestors 'none'` (anti-clickjacking).
@@ -85,6 +85,7 @@ Engine WAF berada di [`modules/security/waf.go`](../modules/security/waf.go) dan
 ### Zero `{@html}` & CSRF Terintegrasi
 - Seluruh komponen Svelte 5 di `resources/js/` (termasuk `Pagination.svelte`) bebas dari `{@html}` untuk menghilangkan risiko DOM XSS dari data dinamis.
 - Endpoint internal scanner `/api/*` diletakkan di dalam grup session `web` agar terlindungi autentikasi + CSRF token (`resources/js/lib/http.js` mengirim header `X-CSRF-TOKEN`).
+- Pada Laravel for Go `v0.3.0`, mismatch/kedaluwarsa token CSRF mengembalikan `403 Forbidden` (`middleware.ErrCSRFTokenMismatch`) + header `X-CSRF-Error: token-mismatch`. Untuk request Inertia (`X-Inertia`), `Errors.Render` di [`bootstrap/app.go`](../bootstrap/app.go) me-redirect balik (`303`) dengan pesan flash `status`.
 
 ---
 

@@ -5,16 +5,34 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), versioning: [S
 
 ## [Unreleased]
 
+## [0.0.4] - 2026-12-10
+
+### Changed
+- Upgrade framework `go.laravel.com` dari `v0.2.0` ke `v0.3.0`.
+- `models.User` mengimplementasikan `auth.Authenticatable` dan `auth.MustVerifyEmail` dengan value receiver (`AuthIdentifier`, `AuthPassword`, `AuthRememberToken`, `HasVerifiedEmail`, `EmailForVerification`).
+- Penyesuaian penanganan CSRF mismatch `v0.3.0` (`403 Forbidden` + `middleware.ErrCSRFTokenMismatch` & header `X-CSRF-Error: token-mismatch`): menambahkan `renderError` pada `web.Errors.Render` di `bootstrap/app.go` untuk redirect `303` dengan flash status pada request Inertia, serta menghapus status `419` yang sudah usang di `resources/js/pages/Error.svelte`.
+- Pembaruan dokumentasi (`README.md`, `CHANGELOG.md`, `docs/SECURITY.md`, `docs/API_AND_ROUTES.md`, `docs/ARCHITECTURE.md`, `docs/badges/laravel-go.svg`, dan `.agents/skills/auth-and-authorization/SKILL.md`) serta menambahkan `/temuan.txt` ke `.gitignore`.
+
+## [0.0.3] - 2026-12-08
+
+### Added
+- `go.laravel.com/storage` (Foto Produk & Bukti Kirim POD): migrasi kolom `products.image_path` & `shipments.pod_image_path`, `security.BodyLimit.UploadMaxBytes` (`5 MB` untuk multipart upload, tetap `1 MB` untuk payload biasa), endpoint upload/preview/hapus foto produk & POD dengan pembersihan file lama otomatis, UI di `Products/Show.svelte` & `Shipping/Show.svelte`, serta feature test di `tests/feature/storage_test.go`.
+- Hosting & Deployment VPS: multi-stage `Dockerfile`, `.dockerignore`, `docker-compose.yml` (App + Scheduler + MariaDB 11 + Redis 7 + Caddy 2), `deploy/Caddyfile` (HTTPS/TLS otomatis & cache header `/build/*`), dan `deploy/wms.service` (`systemd`).
+
+## [0.0.2] - 2026-12-08
+
+### Added
+- `commands/db_backup.go` & `commands/schedule.go`: perintah konsol `db:backup` (dump MariaDB terkompresi gzip dengan rotasi `--keep`), `db:backups`, dan `db:restore`, plus jadwal harian `02:00` di scheduler.
+- `modules/monitoring/` & `Monitoring/Errors.svelte`: pelacakan error server & panic (`error_logs` dengan deduplikasi fingerprint dan stack trace) via `web.Errors.Report`, panel admin `/monitoring/errors`, tail file log harian `storage/logs/laravel-*.log`, serta pengaktifan `LOG_CHANNEL=stderr,daily` (`LOG_DAILY_DAYS=14`).
+- `modules/shared/cache.go` & caching domain: integrasi `go.laravel.com/cache` (`RememberJSON`) untuk `dashboard.Service.Overview` (TTL 60 detik) dan `catalog.Service.LookupBarcode` (TTL 5 menit) dengan invalidasi otomatis pasca-mutasi di luar transaksi, tombol flush cache admin, dan auto-start Redis opsional di `start.sh`.
+
+## [0.0.1] - 2026-12-08
+
 ### Added
 - `buildinfo`: paket metadata build (`Version`, `Commit`, `BuildTime`) yang disuntikkan saat compile via `-ldflags` di `start.sh`, `scripts/ci.sh`, dan `scripts/release.sh`, serta diekspos oleh `GET /api/version`.
 - `scripts/ci.sh`: runner Local CI 6 tahap untuk Termux (`gofmt`, `go vet`, unit test, feature test dengan auto-start MariaDB sementara, `npm run build`, dan `go build`), mendukung mode `--fast` dan `--no-build`.
 - `scripts/release.sh`: otomasi pembuatan annotated Git tag SemVer (`vX.Y.Z` atau bump `patch`/`minor`/`major`) dengan guardrail working tree bersih, verifikasi CI lokal, ekstraksi catatan rilis dari `CHANGELOG.md`, dan rebuild binary `./app`.
 - `.githooks/pre-push` & `scripts/install-hooks.sh`: hook Git terversi yang otomatis menjalankan `./scripts/ci.sh --fast` sebelum push.
-- `commands/db_backup.go` & `commands/schedule.go`: perintah konsol `db:backup` (dump MariaDB terkompresi gzip dengan rotasi `--keep`), `db:backups`, dan `db:restore`, plus jadwal harian `02:00` di scheduler.
-- `modules/monitoring/` & `Monitoring/Errors.svelte`: pelacakan error server & panic (`error_logs` dengan deduplikasi fingerprint dan stack trace) via `web.Errors.Report`, panel admin `/monitoring/errors`, tail file log harian `storage/logs/laravel-*.log`, serta pengaktifan `LOG_CHANNEL=stderr,daily` (`LOG_DAILY_DAYS=14`).
-- `modules/shared/cache.go` & caching domain: integrasi `go.laravel.com/cache` (`RememberJSON`) untuk `dashboard.Service.Overview` (TTL 60 detik) dan `catalog.Service.LookupBarcode` (TTL 5 menit) dengan invalidasi otomatis pasca-mutasi di luar transaksi, tombol flush cache admin, dan auto-start Redis opsional di `start.sh`.
-- `go.laravel.com/storage` (Foto Produk & Bukti Kirim POD): migrasi kolom `products.image_path` & `shipments.pod_image_path`, `security.BodyLimit.UploadMaxBytes` (`5 MB` untuk multipart upload, tetap `1 MB` untuk payload biasa), endpoint upload/preview/hapus foto produk & POD dengan pembersihan file lama otomatis, UI di `Products/Show.svelte` & `Shipping/Show.svelte`, serta feature test di `tests/feature/storage_test.go`.
-- Hosting & Deployment VPS: multi-stage `Dockerfile`, `.dockerignore`, `docker-compose.yml` (App + Scheduler + MariaDB 11 + Redis 7 + Caddy 2), `deploy/Caddyfile` (HTTPS/TLS otomatis & cache header `/build/*`), dan `deploy/wms.service` (`systemd`).
 
 ## [1.0.0] - 2026-12-08 (Fase 6 Auth, RBAC & Defense-in-Depth Security Hardening)
 

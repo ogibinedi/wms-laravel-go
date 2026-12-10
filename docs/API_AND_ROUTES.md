@@ -17,6 +17,10 @@ Dokumen ini merangkum seluruh endpoint Web & API yang terdaftar di [`routes/web.
 | `POST` | `/logout` | `logout` | Semua user login |
 | `GET` | `/` | — | Redirect ke `/dashboard` |
 | `GET` | `/dashboard` | `dashboard` | Semua user login |
+| `GET` / `HEAD` / `PUT` | `/storage/{path...}` | `storage.public` | Mounted public local disk (`go.laravel.com/storage`) |
+| `GET` / `HEAD` / `PUT` | `/storage/private/local/{path...}` | `storage.local` | Mounted private local disk (`go.laravel.com/storage`) |
+
+> **Catatan Fallback (`v0.3.0`):** Route fallback `/{fallback...}` dan `/api/{fallback...}` hanya menangani `GET` dan `HEAD`. Method selain itu ke path tak dikenal langsung mendapat `404` tanpa melewati `ValidateCSRFToken`.
 
 ### B. Administrasi & Keamanan (`admin` saja)
 
@@ -31,6 +35,10 @@ Dokumen ini merangkum seluruh endpoint Web & API yang terdaftar di [`routes/web.
 | `GET` | `/security` | `security.index` | Security Center: daftar IP diblokir & log `security_events` |
 | `POST` | `/security/block-ip` | `security.block_ip` | Blokir IP manual (durasi menit atau permanen) |
 | `DELETE` | `/security/block-ip/{block}` | `security.unblock_ip` | Lepas blokir IP |
+| `GET` | `/monitoring/errors` | `monitoring.errors.index` | Panel error logs & tail log harian (`storage/logs/laravel-*.log`) |
+| `POST` | `/monitoring/errors/{errorLog}/resolve` | `monitoring.errors.resolve` | Tandai error log sudah ditangani |
+| `DELETE` | `/monitoring/errors/resolved` | `monitoring.errors.clear_resolved` | Bersihkan error log yang sudah resolved |
+| `POST` | `/monitoring/cache/flush` | `monitoring.cache.flush` | Flush application cache (dashboard & barcode lookup) |
 
 ### C. Katalog Produk & Barcode
 
@@ -49,6 +57,8 @@ Dokumen ini merangkum seluruh endpoint Web & API yang terdaftar di [`routes/web.
 | `POST` | `/products/{product}/barcodes` | `products.barcodes.store` | Tambah barcode kemasan (`pack_qty`) |
 | `PATCH` | `/products/{product}/barcodes/{barcode}/primary` | `products.barcodes.primary` | Jadikan barcode utama |
 | `DELETE` | `/products/{product}/barcodes/{barcode}` | `products.barcodes.destroy` | Hapus barcode produk |
+| `POST` | `/products/{product}/image` | `products.image.store` | Upload/ganti foto produk (multipart maks 5 MB) |
+| `DELETE` | `/products/{product}/image` | `products.image.destroy` | Hapus foto produk |
 
 ### D. Inventori & Lokasi Rak
 
@@ -98,6 +108,9 @@ Dokumen ini merangkum seluruh endpoint Web & API yang terdaftar di [`routes/web.
 | `POST` | `/shipping/{shipment}/dispatch` | `shipping.dispatch` | Serah-terima kurir atomik (`FulfillReserved` + `MarkShipped`) |
 | `POST` | `/shipping/{shipment}/deliver` | `shipping.deliver` | Konfirmasi paket sampai ke penerima (`DELIVERED`) |
 | `POST` | `/shipping/{shipment}/cancel` | `shipping.cancel` | Batalkan resi yang masih `PENDING` |
+| `GET` | `/shipping/{shipment}/pod` | `shipping.pod.show` | Preview bukti kirim (Proof of Delivery / POD) |
+| `POST` | `/shipping/{shipment}/pod` | `shipping.pod.store` | Upload bukti kirim POD (multipart maks 5 MB) |
+| `DELETE` | `/shipping/{shipment}/pod` | `shipping.pod.destroy` | Hapus bukti kirim POD |
 
 ---
 
