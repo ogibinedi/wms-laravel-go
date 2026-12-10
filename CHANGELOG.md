@@ -5,6 +5,9 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), versioning: [S
 
 ## [Unreleased]
 
+### Changed
+- `AGENTS.md`: menambahkan aturan wajib sinkronisasi dokumentasi dan versi pada setiap perubahan.
+
 ## [0.0.4] - 2026-12-10
 
 ### Changed

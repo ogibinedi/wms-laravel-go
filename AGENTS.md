@@ -33,6 +33,7 @@ This is a full-stack Laravel for Go **Modular Monolith** (WMS: Inventory Gudang 
 - Keep handlers lean and resource-oriented, using standard CRUD actions (`Index`, `Show`, `Create`, `Store`, `Edit`, `Update`, `Destroy`).
 - Write expressive, direct, idiomatic Go. Use comments sparingly—only for a non-obvious *why*, never to narrate what the code does.
 - Keep tests straightforward and focused on app behavior: unit-test module services with in-memory fake repositories + `shared.NoopTransactor`, and write HTTP/Inertia feature tests (`client.Get`, `client.Post`, etc.) in `tests/feature/`.
+- Keep documentation in sync with every meaningful change: update `CHANGELOG.md` (under `## [Unreleased]` or the target release), `README.md` (features, tech stack versions, layout, app version), `docs/badges/` when versions change, and relevant guides under `docs/` (`API_AND_ROUTES.md`, `SECURITY.md`, `ARCHITECTURE.md`, `CONCURRENCY.md`). Use `./scripts/release.sh` for SemVer tag releases.
 
 ## Skills
 
